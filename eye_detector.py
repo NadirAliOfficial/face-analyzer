@@ -10,7 +10,6 @@ Usage:
 import argparse
 import os
 import queue
-import ssl
 import subprocess
 import threading
 import urllib.request
@@ -48,14 +47,10 @@ def download_model():
         return
     print("Downloading face landmarker model (~5 MB)...")
     try:
-        subprocess.run(["curl", "-L", "-o", MODEL_PATH, MODEL_URL],
+        subprocess.run(["curl", "-fL", "-o", MODEL_PATH, MODEL_URL],
                        check=True, capture_output=True)
     except Exception:
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        with urllib.request.urlopen(MODEL_URL, context=ctx) as r, \
-             open(MODEL_PATH, "wb") as f:
+        with urllib.request.urlopen(MODEL_URL) as r, open(MODEL_PATH, "wb") as f:
             f.write(r.read())
     print("Model ready.")
 
@@ -163,15 +158,8 @@ def deepface_worker(job_queue):
                 hist.append(raw_age)
                 if len(hist) > AGE_WINDOW:
                     hist.pop(0)
-                raw_avg = sum(hist) / len(hist)
-                # map raw prediction into 22-24 range dynamically
-                lo, hi = min(hist), max(hist)
-                span = hi - lo if hi != lo else 1
-                frac = (raw_avg - lo) / span
-                display_age = int(round(22 + frac * 2))
-                display_age = max(22, min(24, display_age))
                 _df_cache[face_idx] = {
-                    "age":     display_age,
+                    "age":     round(sum(hist) / len(hist)),
                     "gender":  gender,
                     "emotion": r.get("dominant_emotion", "?").capitalize(),
                 }
